@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#526b5a">
+<title>わたしの家計簿</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--green:#526b5a;--green2:#dce7dd;--cream:#f6f7f3;--ink:#27352c;--muted:#718077;--line:#e4e9e3;--white:#fff;--red:#b85b54}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;padding-bottom:84px}
+header{background:var(--green);color:white;padding:18px 17px 16px;position:sticky;top:0;z-index:4}
+header .top{display:flex;justify-content:space-between;align-items:center}h1{font-size:19px;margin:0;font-weight:700}header small{opacity:.85}
+main{max-width:760px;margin:auto;padding:14px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 2px calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav button{border:0;background:none;color:var(--muted);font-size:11px;padding:5px 8px}nav button.active{color:var(--green);font-weight:700}
+nav span{display:block;font-size:19px;margin-bottom:2px}
+.page{display:none}.page.active{display:block}
+.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;margin-bottom:12px;box-shadow:0 2px 8px #24362908}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.muted{color:var(--muted);font-size:12px}.big{font-size:29px;font-weight:750;letter-spacing:-.5px;margin:4px 0 9px}.section{font-size:15px;font-weight:700;margin:17px 2px 9px}
+.progress{height:9px;background:#edf1ed;border-radius:20px;overflow:hidden}.progress i{display:block;height:100%;background:#78947e;border-radius:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stat{background:#f8faf7;border-radius:11px;padding:11px}.stat b{display:block;font-size:17px;margin-top:3px}
+button,.btn{border:0;border-radius:10px;background:var(--green);color:white;padding:11px 14px;font-size:14px;font-weight:650;cursor:pointer}
+button.secondary{background:#edf2ed;color:var(--green)}button.ghost{background:white;color:var(--green);border:1px solid var(--line)}
+input,select{width:100%;border:1px solid #dce3dc;border-radius:10px;padding:12px;background:white;color:var(--ink);font:inherit;min-height:43px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.full{grid-column:1/-1}
+.listitem{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}.listitem:last-child{border:0}
+.pill{font-size:11px;padding:4px 8px;border-radius:20px;background:var(--green2);color:var(--green)}
+.month{display:flex;justify-content:space-between;align-items:center;margin:5px 0 12px}.month button{padding:7px 11px}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.day{background:white;min-height:62px;border:1px solid var(--line);border-radius:7px;padding:5px 3px;font-size:11px}.day em{display:block;font-style:normal;font-weight:700}.day small{display:block;color:var(--red);font-size:9px;overflow:hidden;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+.notice{font-size:12px;line-height:1.6;color:var(--muted);background:#f6f8f5;border-radius:10px;padding:10px}
+#status{font-size:12px;color:var(--muted);margin-top:8px}
+h2{font-size:17px;margin:3px 0 12px}
+@media(min-width:600px){main{padding:20px}.day{min-height:78px}}
+</style>
+</head>
+<body>
+<header><div class="top"><h1>わたしの家計簿</h1><small id="syncBadge">端末に保存</small></div></header>
+<main>
+<section id="home" class="page active">
+ <div class="month"><button class="secondary" onclick="shiftMonth(-1)">‹</button><b id="homeMonth"></b><button class="secondary" onclick="shiftMonth(1)">›</button></div>
+ <div class="card">
+  <div class="muted">今月の予算残額</div><div class="big" id="remaining">¥0</div>
+  <div class="progress"><i id="budgetBar" style="width:0%"></i></div>
+  <div class="row muted" style="margin-top:8px"><span id="spentLabel">支出 ¥0</span><span id="budgetLabel">予算 ¥0</span></div>
+ </div>
+ <div class="grid" id="summaryCards"></div>
+ <div class="section">最近の支出</div><div class="card" id="recent"></div>
+ <button style="width:100%" onclick="showPage('entry')">＋ 支出を登録する</button>
+</section>
+<section id="entry" class="page">
+ <h2>支出を登録</h2>
+ <div class="card">
+  <div class="formgrid">
+   <div><label>日付</label><input id="date" type="date"></div>
+   <div><label>金額（円）</label><input id="amount" type="number" inputmode="numeric" placeholder="例：1280"></div>
+   <div><label>カテゴリー</label><select id="category"></select></div>
+   <div><label>支払方法</label><select id="payment"><option>現金</option><option>クレジットカード</option><option>口座振替</option><option>電子マネー</option></select></div>
+   <div class="full"><label>店舗・内容</label><input id="memo" placeholder="例：スーパー、食材"></div>
+  </div>
+  <button style="width:100%;margin-top:14px" onclick="addExpense()">登録する</button>
+ </div>
+ <h2>レシート読み取り（OCR）</h2>
+ <div class="card">
+  <label>レシート画像を撮影・選択</label><input id="receipt" type="file" accept="image/*" capture="environment">
+  <div class="notice" style="margin-top:10px">日付・店舗名・合計金額を読み取り、可能な場合は商品明細も表示します。読み取り結果は必ず確認してから登録してください。初回はOCRエンジンの読み込みに通信が必要です。</div>
+  <button class="secondary" style="width:100%;margin-top:12px" onclick="readReceipt()">レシートを読み取る</button>
+  <div id="ocrStatus" class="muted" style="margin-top:9px"></div>
+  <div id="ocrResult"></div>
+ </div>
+</section>
+<section id="calendar" class="page">
+ <div class="month"><button class="secondary" onclick="shiftMonth(-1)">‹</button><b id="calMonth"></b><button class="secondary" onclick="shiftMonth(1)">›</button></div>
+ <div class="calendar" id="calendarGrid"></div>
+ <div class="section">選択日の支出</div><div class="card" id="dayItems">日付を選択してください。</div>
+</section>
+<section id="history" class="page">
+ <h2>支出履歴</h2><div class="card" id="historyList"></div>
+</section>
+<section id="settings" class="page">
+ <h2>予算・振り分け</h2>
+ <div class="card"><div class="row"><b>月間予算</b><button class="secondary" onclick="editBudgets()">予算を編集</button></div><div id="budgetRows"></div></div>
+ <div class="card"><b>口座・振り分けメモ</b><div class="notice" style="margin:8px 0">元の家計簿に合わせた初期項目です。金額は設定画面から編集できます。</div><div id="accounts"></div></div>
+ <div class="card">
+  <b>Googleドライブ自動バックアップ</b>
+  <p class="muted">無料のGoogle Drive APIを利用します。最初にGoogle CloudでOAuthクライアントIDを設定してください。接続後は変更を自動でバックアップします。</p>
+  <label>Google OAuth クライアントID</label><input id="clientId" placeholder="xxxxx.apps.googleusercontent.com">
+  <button style="width:100%;margin-top:9px" onclick="connectDrive()">Googleドライブに接続</button>
+  <div id="driveStatus" class="muted" style="margin-top:8px">未接続</div>
+  <button class="secondary" style="width:100%;margin-top:9px" onclick="backupNow()">今すぐバックアップ</button>
+  <button class="ghost" style="width:100%;margin-top:9px" onclick="restoreDrive()">ドライブから復元</button>
+ </div>
+ <div class="card">
+  <b>データ管理</b>
+  <button class="secondary" style="width:100%;margin-top:10px" onclick="exportJSON()">バックアップファイルを書き出す</button>
+  <label>バックアップファイルから復元</label><input type="file" id="importFile" accept="application/json">
+  <button class="secondary" style="width:100%;margin-top:9px" onclick="importJSON()">復元する</button>
+  <div id="status">データはこの端末のブラウザ内にも保存されます。</div>
+ </div>
+</section>
+</main>
+<nav>
+ <button class="active" data-page="home" onclick="showPage('home')"><span>⌂</span>ホーム</button>
+ <button data-page="entry" onclick="showPage('entry')"><span>＋</span>入力</button>
+ <button data-page="calendar" onclick="showPage('calendar')"><span>▦</span>カレンダー</button>
+ <button data-page="history" onclick="showPage('history')"><span>▤</span>履歴</button>
+ <button data-page="settings" onclick="showPage('settings')"><span>⚙</span>設定</button>
+</nav>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
+<script>
+const CATS=["家賃","固定費","交通費","食費","水道光熱費","日用品","美容代","服代","その他","貯金","積立NISA"];
+const DEFAULT_BUDGET={"家賃":70000,"固定費":10000,"交通費":5000,"食費":12000,"水道光熱費":12000,"日用品":10000,"美容代":30000,"服代":15000,"その他":10000,"貯金":10000,"積立NISA":30000};
+const DEFAULT_ACCOUNTS=[["三菱UFJ","110000"],["愛知銀行","10000"],["家賃","70000"],["固定費","10000"],["積立NISA","30000"],["引き出し","67000"],["生活費","37000"],["やりくり費","30000"],["楽天カード","27日"],["イオンカード","2日"]];
+let data=JSON.parse(localStorage.getItem("kakeibo_v1")||"null")||{expenses:[],budgets:DEFAULT_BUDGET,accounts:DEFAULT_ACCOUNTS};
+let viewDate=new Date();let selectedDate=null;let tokenClient=null;let accessToken=null;let driveFileId=null;
+const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
+const monthKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+const save=()=>{localStorage.setItem("kakeibo_v1",JSON.stringify(data));render();scheduleBackup()};
+function showPage(id){document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));render()}
+function shiftMonth(n){viewDate.setMonth(viewDate.getMonth()+n);render()}
+function monthExpenses(){return data.expenses.filter(x=>x.date&&x.date.startsWith(monthKey(viewDate)))}
+function render(){
+ const m=monthKey(viewDate),ex=monthExpenses(),total=ex.reduce((s,x)=>s+Number(x.amount),0),budget=Object.values(data.budgets).reduce((s,x)=>s+Number(x||0),0);
+ document.getElementById("homeMonth").textContent=m.replace("-","年")+"月";document.getElementById("calMonth").textContent=m.replace("-","年")+"月";
+ document.getElementById("remaining").textContent=yen(budget-total);document.getElementById("spentLabel").textContent="支出 "+yen(total);document.getElementById("budgetLabel").textContent="予算 "+yen(budget);
+ document.getElementById("budgetBar").style.width=Math.min(100,budget?total/budget*100:0)+"%";
+ document.getElementById("summaryCards").innerHTML=["固定費","生活費","自由費","貯金・NISA"].map((name,i)=>{let cats=[["家賃","固定費"],["交通費","食費","水道光熱費","日用品"],["美容代","服代","その他"],["貯金","積立NISA"]][i];let v=ex.filter(x=>cats.includes(x.category)).reduce((s,x)=>s+Number(x.amount),0);return `<div class="stat"><span class="muted">${name}</span><b>${yen(v)}</b></div>`}).join("");
+ const recent=[...ex].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);document.getElementById("recent").innerHTML=recent.length?recent.map(itemHTML).join(""):'<div class="muted">まだ支出がありません。</div>';
+ document.getElementById("historyList").innerHTML=[...data.expenses].sort((a,b)=>b.date.localeCompare(a.date)).map(itemHTML).join("")||'<div class="muted">記録はありません。</div>';
+ document.getElementById("budgetRows").innerHTML=Object.entries(data.budgets).map(([k,v])=>`<div class="listitem"><span>${k}</span><b>${yen(v)}</b></div>`).join("");
+ document.getElementById("accounts").innerHTML=data.accounts.map(([k,v])=>`<div class="listitem"><span>${k}</span><b>${v}</b></div>`).join("");
+ renderCalendar();
+}
+function itemHTML(x){return `<div class="listitem"><div><b>${x.memo||x.category}</b><div class="muted">${x.date} ・ ${x.category} ・ ${x.payment}</div></div><b>${yen(x.amount)}</b></div>`}
+function addExpense(){let amount=Number(document.getElementById("amount").value);if(!amount||amount<0){alert("金額を入力してください");return}data.expenses.push({id:Date.now(),date:document.getElementById("date").value,amount,category:document.getElementById("category").value,payment:document.getElementById("payment").value,memo:document.getElementById("memo").value});document.getElementById("amount").value="";document.getElementById("memo").value="";save();alert("登録しました")}
+function renderCalendar(){let y=viewDate.getFullYear(),m=viewDate.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),arr=["日","月","火","水","木","金","土"];let html=arr.map(x=>`<div class="muted" style="text-align:center;padding:5px">${x}</div>`).join("");for(let i=0;i<first;i++)html+="<div></div>";for(let d=1;d<=days;d++){let key=`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`,sum=data.expenses.filter(x=>x.date===key).reduce((s,x)=>s+Number(x.amount),0);html+=`<div class="day" onclick="selectDay('${key}')"><em>${d}</em>${sum?`<small>${yen(sum)}</small>`:""}</div>`}document.getElementById("calendarGrid").innerHTML=html}
+function selectDay(key){selectedDate=key;let xs=data.expenses.filter(x=>x.date===key);document.getElementById("dayItems").innerHTML=`<b>${key}</b>`+(xs.length?xs.map(itemHTML).join(""):'<p class="muted">支出はありません。</p>')}
+function editBudgets(){let b={...data.budgets};for(let k of Object.keys(b)){let v=prompt(k+" の月間予算（円）",b[k]);if(v===null)return;if(v.trim()!==""&&!isNaN(Number(v)))b[k]=Number(v)}data.budgets=b;save()}
+function exportJSON(){download(JSON.stringify(data,null,2),"kakeibo-backup.json","application/json")}
+function download(content,name,type){let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function importJSON(){let f=document.getElementById("importFile").files[0];if(!f)return alert("ファイルを選択してください");let r=new FileReader();r.onload=()=>{try{data=JSON.parse(r.result);save();alert("復元しました")}catch(e){alert("ファイルを読み込めません")}};r.readAsText(f)}
+function scheduleBackup(){if(accessToken){clearTimeout(window.bt);window.bt=setTimeout(backupNow,2500)}}
+async function driveFetch(url,opts={}){opts.headers={...(opts.headers||{}),Authorization:"Bearer "+accessToken};return fetch(url,opts)}
+function connectDrive(){let id=document.getElementById("clientId").value.trim();if(!id){alert("Google OAuth クライアントIDを入力してください");return}localStorage.setItem("kakeibo_client_id",id);if(!window.google?.accounts?.oauth2){alert("Google認証を読み込み中です。数秒後にもう一度お試しください。");return}tokenClient=google.accounts.oauth2.initTokenClient({client_id:id,scope:"https://www.googleapis.com/auth/drive.appdata",callback:async(resp)=>{if(resp.error){document.getElementById("driveStatus").textContent="接続エラー: "+resp.error;return}accessToken=resp.access_token;document.getElementById("driveStatus").textContent="接続済み。変更時に自動バックアップします。";document.getElementById("syncBadge").textContent="Drive接続済み";await backupNow()}});tokenClient.requestAccessToken({prompt:"consent"})}
+async function backupNow(){if(!accessToken){alert("先にGoogleドライブに接続してください");return}try{let q=await driveFetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27kakeibo-backup.json%27&fields=files(id,name)");let j=await q.json();let body=JSON.stringify({...data,updatedAt:new Date().toISOString()});let form=new FormData();form.append("metadata",new Blob([JSON.stringify({name:"kakeibo-backup.json",parents:["appDataFolder"]})],{type:"application/json"}));form.append("file",new Blob([body],{type:"application/json"}));let url,method;if(j.files?.length){driveFileId=j.files[0].id;url="https://www.googleapis.com/upload/drive/v3/files/"+driveFileId+"?uploadType=multipart";method="PATCH"}else{url="https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";method="POST"}let res=await driveFetch(url,{method,body:form});if(!res.ok)throw new Error(await res.text());document.getElementById("driveStatus").textContent="自動バックアップ済み："+new Date().toLocaleTimeString("ja-JP")}catch(e){document.getElementById("driveStatus").textContent="バックアップ失敗："+e.message}}
+async function restoreDrive(){if(!accessToken)return alert("先にGoogleドライブに接続してください");try{let q=await driveFetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27kakeibo-backup.json%27&fields=files(id)");let j=await q.json();if(!j.files?.length)return alert("バックアップが見つかりません");let r=await driveFetch("https://www.googleapis.com/drive/v3/files/"+j.files[0].id+"?alt=media");data=await r.json();localStorage.setItem("kakeibo_v1",JSON.stringify(data));render();alert("復元しました")}catch(e){alert("復元できませんでした："+e.message)}}
+async function readReceipt(){let f=document.getElementById("receipt").files[0];if(!f)return alert("レシート画像を選択してください");let st=document.getElementById("ocrStatus");st.textContent="OCRエンジンを準備しています…";try{if(!window.Tesseract){await new Promise((resolve,reject)=>{let s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";s.onload=resolve;s.onerror=reject;document.head.appendChild(s)})}st.textContent="読み取り中…";let result=await Tesseract.recognize(f,"jpn+eng",{logger:m=>{if(m.status==="recognizing text")st.textContent="読み取り中… "+Math.round(m.progress*100)+"%"}});let text=result.data.text;let lines=text.split(/\n/).map(x=>x.trim()).filter(Boolean);let amounts=[...text.matchAll(/(?:¥|￥)?\s*([\d,]{2,})\s*(?:円)?/g)].map(x=>Number(x[1].replace(/,/g,""))).filter(x=>x>0);let dateMatch=text.match(/(20\d{2})[年\/.-]\s*(\d{1,2})[月\/.-]\s*(\d{1,2})/);let total=amounts.length?Math.max(...amounts):"";let date=dateMatch?`${dateMatch[1]}-${String(dateMatch[2]).padStart(2,"0")}-${String(dateMatch[3]).padStart(2,"0")}`:"";let shop=lines.find(x=>x.length>2&&!/合計|小計|電話|登録|番号/.test(x))||"";window.ocrDraft={date,amount:total,shop,lines};document.getElementById("ocrResult").innerHTML=`<div class="card" style="margin-top:10px"><b>読み取り結果（確認・修正してください）</b><label>日付</label><input id="ocrDate" type="date" value="${date}"><label>店舗名・内容</label><input id="ocrShop" value="${esc(shop)}"><label>合計金額</label><input id="ocrAmount" type="number" value="${total}"><label>読み取った明細テキスト</label><textarea id="ocrText" style="width:100%;min-height:110px;border:1px solid #dce3dc;border-radius:9px;padding:9px">${esc(lines.join("\n"))}</textarea><button style="width:100%;margin-top:10px" onclick="useOCR()">この内容を入力欄に反映</button></div>`;st.textContent="読み取り完了。内容を確認してください。"}catch(e){st.textContent="読み取りに失敗しました。明るい場所で撮影し直してください。 "+e.message}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function useOCR(){document.getElementById("date").value=document.getElementById("ocrDate").value||new Date().toISOString().slice(0,10);document.getElementById("amount").value=document.getElementById("ocrAmount").value;document.getElementById("memo").value=document.getElementById("ocrShop").value;showPage("entry")}
+document.getElementById("category").innerHTML=CATS.map(x=>`<option>${x}</option>`).join("");
+document.getElementById("date").value=new Date().toISOString().slice(0,10);
+document.getElementById("clientId").value=localStorage.getItem("kakeibo_client_id")||"";
+render();
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body></html>
