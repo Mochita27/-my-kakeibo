@@ -154,8 +154,8 @@ function addFixedDetail(){let name=prompt("固定費の項目名");if(!name)retu
 function editFixedDetail(i){let x=data.fixedDetails[i];let name=prompt("項目名",x.name);if(name===null)return;let amount=prompt("金額（円）",x.amount);if(amount===null)return;if(!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額が正しくありません");x.name=name;x.amount=Number(amount);data.budgets["固定費"]=data.fixedDetails.reduce((s,y)=>s+Number(y.amount),0);save()}
 function deleteFixedDetail(i){if(!confirm("この固定費明細を削除しますか？"))return;data.fixedDetails.splice(i,1);data.budgets["固定費"]=data.fixedDetails.reduce((s,x)=>s+Number(x.amount),0);save()}
 function dateKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
-function setCycleStart(v){if(!v)return;data.cycleStart=v;selectedDate=null;save()}
-function applyCycleStart(){const v=document.getElementById("cycleStart").value;if(!v)return alert("開始日を選択してください");data.cycleStart=v;selectedDate=null;save();document.getElementById("cycleGrid").scrollIntoView({behavior:"smooth",block:"nearest"})}
+function setCycleStart(v){if(!v)return;data.cycleStart=v;selectedDate=null;localStorage.setItem("kakeibo_v1",JSON.stringify(data));document.getElementById("dayItems").textContent="日付を選択してください。";renderCycle();scheduleBackup()}
+function applyCycleStart(){const v=document.getElementById("cycleStart").value;if(!v)return alert("開始日を選択してください");data.cycleStart=v;selectedDate=null;localStorage.setItem("kakeibo_v1",JSON.stringify(data));document.getElementById("dayItems").textContent="日付を選択してください。";renderCycle();scheduleBackup();document.getElementById("cycleGrid").scrollIntoView({behavior:"smooth",block:"nearest"})}
 function moveCycle(n){let d=new Date(data.cycleStart+"T12:00:00");d.setDate(d.getDate()+n);data.cycleStart=dateKey(d);selectedDate=null;save()}
 function renderCycle(){
  let start=new Date(data.cycleStart+"T12:00:00"),days=[];
