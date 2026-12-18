@@ -34,6 +34,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
 #status{font-size:12px;color:var(--muted);margin-top:8px}
 h2{font-size:17px;margin:3px 0 12px}
 @media(min-width:600px){main{padding:20px}.day{min-height:88px}}
+
+.money-input{box-sizing:border-box;width:132px;max-width:42vw;padding:9px 10px;border:1px solid #cbd7cb;border-radius:9px;background:#fff;color:#263326;font:inherit;font-weight:700;text-align:right}
+.main-balance-input{width:100%;max-width:none;margin-top:5px;font-size:18px}
+.bank-amount-wrap{display:flex;align-items:center;gap:5px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -97,8 +101,7 @@ h2{font-size:17px;margin:3px 0 12px}
   <b>メインバンク残高計算</b>
   <div class="notice" style="margin:8px 0">現在のメインバンク残高を入力し、これから入金される金額を足し、引き落とされる金額を差し引いて予測残高を計算します。</div>
   <label>メインバンクの現在残高（円）</label>
-  <input id="mainBankBalanceInput" type="number" inputmode="numeric" min="0" placeholder="現在の残高を入力">
-  <button class="secondary" style="width:100%;margin-top:8px" onclick="saveMainBankBalance()">現在残高を保存</button>
+  <input id="mainBankBalanceInput" class="money-input main-balance-input" type="number" inputmode="numeric" min="0" placeholder="タップして現在残高を入力" onchange="updateMainBankBalance(this.value)">
   <div class="grid" style="margin-top:12px">
    <div class="stat"><span class="muted">入金予定の合計</span><b id="bankIncomeTotal">¥0</b></div>
    <div class="stat"><span class="muted">引き落とし予定の合計</span><b id="bankExpenseTotal">¥0</b></div>
@@ -216,12 +219,19 @@ function renderBankCalculator(){
  document.getElementById("bankIncomeTotal").textContent=yen(incoming);
  document.getElementById("bankExpenseTotal").textContent=yen(outgoing);
  document.getElementById("bankPredictedBalance").textContent=hasBalance?yen(Number(data.mainBankBalance)+incoming-outgoing):"未入力";
- document.getElementById("bankItems").innerHTML=items.map((x,i)=>`<div class="listitem"><div style="min-width:0"><b>${x.kind==="in"?"＋":"−"} ${esc(x.name)}</b><div class="muted">${x.kind==="in"?"入金・加算":"引き落とし・減算"}</div><b>${yen(x.amount)}</b></div><span class="item-actions"><button class="secondary" onclick="editBankItem(${i})">編集</button><button class="ghost" onclick="deleteBankItem(${i})">削除</button></span></div>`).join("")||'<div class="muted">入出金項目はありません。</div>';
+ document.getElementById("bankItems").innerHTML=items.map((x,i)=>`<div class="listitem"><div style="min-width:0;flex:1"><b>${x.kind==="in"?"＋":"−"} ${esc(x.name)}</b><div class="muted">${x.kind==="in"?"入金・加算":"引き落とし・減算"}</div></div><div style="display:flex;align-items:center;gap:6px"><label class="bank-amount-wrap"><input class="money-input" aria-label="${esc(x.name)}の金額" type="number" inputmode="numeric" min="0" value="${Number(x.amount||0)}" onchange="updateBankItemAmount(${i},this.value)"><span>円</span></label><span class="item-actions"><button class="secondary" onclick="editBankItem(${i})">項目編集</button><button class="ghost" onclick="deleteBankItem(${i})">削除</button></span></div></div>`).join("")||'<div class="muted">入出金項目はありません。</div>';
 }
-function saveMainBankBalance(){
- const v=document.getElementById("mainBankBalanceInput").value.trim();
- if(v===""||!Number.isFinite(Number(v))||Number(v)<0)return alert("現在残高を0円以上で入力してください");
+function updateMainBankBalance(value){
+ const v=String(value??"").trim();
+ if(v===""){data.mainBankBalance="";save();return}
+ if(!Number.isFinite(Number(v))||Number(v)<0){alert("現在残高を0円以上で入力してください");renderBankCalculator();return}
  data.mainBankBalance=Number(v);save();
+}
+function updateBankItemAmount(index,value){
+ const v=String(value??"").trim();
+ if(v===""||!Number.isFinite(Number(v))||Number(v)<0){alert("金額を0円以上で入力してください");renderBankCalculator();return}
+ if(!data.bankItems[index])return;
+ data.bankItems[index].amount=Number(v);save();
 }
 function addBankItem(kind){
  let name=prompt(kind==="in"?"入金項目名":"引き落とし項目名");if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");
@@ -232,8 +242,7 @@ function editBankItem(i){
  const x=data.bankItems[i];if(!x)return;
  let name=prompt("項目名",x.name);if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");
  let kind=prompt("種類を入力してください（in＝入金・加算 / out＝引き落とし・減算）",x.kind);if(kind===null)return;kind=kind.trim().toLowerCase();if(!["in","out"].includes(kind))return alert("in または out を入力してください");
- let amount=prompt("金額（円）",String(x.amount??0));if(amount===null)return;if(amount.trim()===""||!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額を0円以上で入力してください");
- data.bankItems[i]={...x,name,kind,amount:Number(amount)};save();
+ data.bankItems[i]={...x,name,kind};save();
 }
 function deleteBankItem(i){if(!confirm("この入出金項目を削除しますか？"))return;data.bankItems.splice(i,1);save()}
 function exportJSON(){download(JSON.stringify(data,null,2),"kakeibo-backup.json","application/json")}
