@@ -90,10 +90,27 @@ h2{font-size:17px;margin:3px 0 12px}
  <h2>支出履歴</h2><div class="card" id="historyList"></div>
 </section>
 <section id="settings" class="page">
- <h2>予算・振り分け</h2>
+ <h2>予算・口座残高</h2>
  <div class="card"><b>固定費の明細</b><div class="muted" style="margin:6px 0">固定費予算の内訳を登録・編集・削除できます。</div><div id="fixedDetails"></div><button class="secondary" style="width:100%;margin-top:9px" onclick="addFixedDetail()">＋ 固定費の明細を追加</button></div>
  <div class="card"><div class="row"><b>予算項目</b><button class="secondary" onclick="addBudgetCategory()">＋ 項目を追加</button></div><div class="muted" style="margin:6px 0 10px">項目名・金額を自由に追加、編集、削除できます。削除しても過去の記録は残ります。</div><div id="budgetRows"></div></div>
- <div class="card"><div class="row"><b>口座・振り分けメモ</b><button class="secondary" onclick="addAccount()">＋ 項目を追加</button></div><div class="notice" style="margin:8px 0">口座名や振り分け内容、金額・日付などを自由に登録できます。</div><div id="accounts"></div></div>
+ <div class="card">
+  <b>メインバンク残高計算</b>
+  <div class="notice" style="margin:8px 0">現在のメインバンク残高を入力し、これから入金される金額を足し、引き落とされる金額を差し引いて予測残高を計算します。</div>
+  <label>メインバンクの現在残高（円）</label>
+  <input id="mainBankBalanceInput" type="number" inputmode="numeric" min="0" placeholder="現在の残高を入力">
+  <button class="secondary" style="width:100%;margin-top:8px" onclick="saveMainBankBalance()">現在残高を保存</button>
+  <div class="grid" style="margin-top:12px">
+   <div class="stat"><span class="muted">入金予定の合計</span><b id="bankIncomeTotal">¥0</b></div>
+   <div class="stat"><span class="muted">引き落とし予定の合計</span><b id="bankExpenseTotal">¥0</b></div>
+  </div>
+  <div class="stat" style="margin-top:8px;background:#edf3ed"><span class="muted">引き落とし後の予測残高</span><b id="bankPredictedBalance">未入力</b></div>
+  <div class="section">入出金予定</div>
+  <div id="bankItems"></div>
+  <div class="grid" style="margin-top:10px">
+   <button class="secondary" onclick="addBankItem('in')">＋ 入金項目を追加</button>
+   <button class="secondary" onclick="addBankItem('out')">＋ 引き落とし項目を追加</button>
+  </div>
+ </div>
  <div class="card">
   <b>Googleドライブ自動バックアップ</b>
   <p class="muted">無料のGoogle Drive APIを利用します。最初にGoogle CloudでOAuthクライアントIDを設定してください。接続後は変更を自動でバックアップします。</p>
@@ -125,8 +142,17 @@ h2{font-size:17px;margin:3px 0 12px}
 const CATS=["家賃","固定費","交通費","食費","水道光熱費","日用品","美容代","服代","その他","貯金","積立NISA"];
 const DEFAULT_BUDGET={"家賃":70000,"固定費":10000,"交通費":5000,"食費":12000,"水道光熱費":12000,"日用品":10000,"美容代":30000,"服代":15000,"その他":10000,"貯金":10000,"積立NISA":30000};
 const DEFAULT_ACCOUNTS=[["三菱UFJ","110000"],["愛知銀行","10000"],["家賃","70000"],["固定費","10000"],["積立NISA","30000"],["引き出し","67000"],["生活費","37000"],["やりくり費","30000"],["楽天カード","27日"],["イオンカード","2日"]];
+const DEFAULT_BANK_ITEMS=[
+ {id:"transfer",name:"他銀行口座からの振替金額",kind:"in",amount:0},
+ {id:"fixed",name:"固定費の引き落とし金額",kind:"out",amount:0},
+ {id:"water",name:"水道代の引き落とし金額",kind:"out",amount:0},
+ {id:"rakuten",name:"楽天カード",kind:"out",amount:0},
+ {id:"aeon",name:"イオンカード",kind:"out",amount:0}
+];
 let data=JSON.parse(localStorage.getItem("kakeibo_v1")||"null")||{expenses:[],incomes:[],budgets:DEFAULT_BUDGET,accounts:DEFAULT_ACCOUNTS,fixedDetails:[],cycleStart:new Date().toISOString().slice(0,10)};
 data.incomes=data.incomes||[];data.accounts=data.accounts||DEFAULT_ACCOUNTS;data.budgets=data.budgets||DEFAULT_BUDGET;data.fixedDetails=data.fixedDetails||[];data.cycleStart=data.cycleStart||new Date().toISOString().slice(0,10);
+if(!Array.isArray(data.bankItems))data.bankItems=DEFAULT_BANK_ITEMS.map(x=>({...x}));
+if(data.mainBankBalance===undefined)data.mainBankBalance="";
 let viewDate=new Date();let selectedDate=null;let tokenClient=null;let accessToken=null;let driveFileId=null;
 const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
 const monthKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
@@ -144,7 +170,7 @@ function render(){
  document.getElementById("historyList").innerHTML=[...data.expenses.map(x=>({...x,kind:"expense"})),...data.incomes.map(x=>({...x,kind:"income"}))].sort((a,b)=>b.date.localeCompare(a.date)).map(itemHTML).join("")||'<div class="muted">記録はありません。</div>';
  renderCategoryOptions();
  document.getElementById("budgetRows").innerHTML=Object.entries(data.budgets).map(([k,v],i)=>`<div class="listitem"><span>${esc(k)}<div class="muted">${yen(v)}</div></span><span class="item-actions"><button class="secondary" onclick="editBudgetCategoryAt(${i})">編集</button><button class="ghost" onclick="deleteBudgetCategoryAt(${i})">削除</button></span></div>`).join("")||'<div class="muted">予算項目はありません。</div>';
- document.getElementById("accounts").innerHTML=data.accounts.map((a,i)=>{const k=Array.isArray(a)?a[0]:a.name,v=Array.isArray(a)?a[1]:a.value;return `<div class="listitem"><span>${esc(k)}<div class="muted">${esc(v??"")}</div></span><span class="item-actions"><button class="secondary" onclick="editAccount(${i})">編集</button><button class="ghost" onclick="deleteAccount(${i})">削除</button></span></div>`}).join("")||'<div class="muted">振り分け項目はありません。</div>';
+ renderBankCalculator();
  document.getElementById("fixedDetails").innerHTML=data.fixedDetails.map((x,i)=>`<div class="listitem"><span>${esc(x.name)}<div class="muted">${yen(x.amount)}</div></span><span><button class="secondary" onclick="editFixedDetail(${i})">編集</button> <button class="ghost" onclick="deleteFixedDetail(${i})">削除</button></span></div>`).join("")||`<div class="muted">明細はまだありません。</div>`;
  document.getElementById("cycleStart").value=data.cycleStart;renderCycle();
 }
@@ -181,9 +207,35 @@ function deleteBudgetCategoryAt(i){const name=Object.keys(data.budgets)[i];if(na
 function addBudgetCategory(){let name=prompt("予算項目名");if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");if(Object.prototype.hasOwnProperty.call(data.budgets,name))return alert("同じ名前の項目があります");let amount=prompt("月間予算（円）","0");if(amount===null)return;if(amount.trim()===""||!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額が正しくありません");data.budgets[name]=Number(amount);save()}
 function editBudgetCategory(oldName){let name=prompt("項目名",oldName);if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");if(name!==oldName&&Object.prototype.hasOwnProperty.call(data.budgets,name))return alert("同じ名前の項目があります");let amount=prompt("月間予算（円）",data.budgets[oldName]);if(amount===null)return;if(amount.trim()===""||!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額が正しくありません");let next={};for(let [k,v] of Object.entries(data.budgets)){if(k===oldName)next[name]=Number(amount);else next[k]=v}data.budgets=next;if(name!==oldName){data.expenses.forEach(x=>{if(x.category===oldName)x.category=name});if(oldName==="固定費"&&data.fixedDetails.length)data.budgets[name]=Number(amount)}save()}
 function deleteBudgetCategory(name){if(!confirm(`「${name}」を予算項目から削除しますか？\n過去の支出記録は削除されません。`))return;delete data.budgets[name];if(name==="固定費")data.fixedDetails=[];save()}
-function addAccount(){let name=prompt("振り分け項目名");if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");let value=prompt("金額・日付・メモなど");if(value===null)return;data.accounts.push([name,value]);save()}
-function editAccount(i){let a=data.accounts[i],name=Array.isArray(a)?a[0]:a.name,value=Array.isArray(a)?a[1]:a.value;let nextName=prompt("項目名",name);if(nextName===null)return;if(!nextName.trim())return alert("項目名を入力してください");let nextValue=prompt("金額・日付・メモなど",value);if(nextValue===null)return;data.accounts[i]=[nextName.trim(),nextValue];save()}
-function deleteAccount(i){if(!confirm("この振り分け項目を削除しますか？"))return;data.accounts.splice(i,1);save()}
+function renderBankCalculator(){
+ const items=Array.isArray(data.bankItems)?data.bankItems:[];
+ const incoming=items.filter(x=>x.kind==="in").reduce((s,x)=>s+Number(x.amount||0),0);
+ const outgoing=items.filter(x=>x.kind!=="in").reduce((s,x)=>s+Number(x.amount||0),0);
+ const hasBalance=data.mainBankBalance!==""&&data.mainBankBalance!==null&&Number.isFinite(Number(data.mainBankBalance));
+ document.getElementById("mainBankBalanceInput").value=data.mainBankBalance??"";
+ document.getElementById("bankIncomeTotal").textContent=yen(incoming);
+ document.getElementById("bankExpenseTotal").textContent=yen(outgoing);
+ document.getElementById("bankPredictedBalance").textContent=hasBalance?yen(Number(data.mainBankBalance)+incoming-outgoing):"未入力";
+ document.getElementById("bankItems").innerHTML=items.map((x,i)=>`<div class="listitem"><div style="min-width:0"><b>${x.kind==="in"?"＋":"−"} ${esc(x.name)}</b><div class="muted">${x.kind==="in"?"入金・加算":"引き落とし・減算"}</div><b>${yen(x.amount)}</b></div><span class="item-actions"><button class="secondary" onclick="editBankItem(${i})">編集</button><button class="ghost" onclick="deleteBankItem(${i})">削除</button></span></div>`).join("")||'<div class="muted">入出金項目はありません。</div>';
+}
+function saveMainBankBalance(){
+ const v=document.getElementById("mainBankBalanceInput").value.trim();
+ if(v===""||!Number.isFinite(Number(v))||Number(v)<0)return alert("現在残高を0円以上で入力してください");
+ data.mainBankBalance=Number(v);save();
+}
+function addBankItem(kind){
+ let name=prompt(kind==="in"?"入金項目名":"引き落とし項目名");if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");
+ let amount=prompt("金額（円）","0");if(amount===null)return;if(amount.trim()===""||!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額を0円以上で入力してください");
+ data.bankItems.push({id:Date.now()+Math.random(),name,kind,amount:Number(amount)});save();
+}
+function editBankItem(i){
+ const x=data.bankItems[i];if(!x)return;
+ let name=prompt("項目名",x.name);if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");
+ let kind=prompt("種類を入力してください（in＝入金・加算 / out＝引き落とし・減算）",x.kind);if(kind===null)return;kind=kind.trim().toLowerCase();if(!["in","out"].includes(kind))return alert("in または out を入力してください");
+ let amount=prompt("金額（円）",String(x.amount??0));if(amount===null)return;if(amount.trim()===""||!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額を0円以上で入力してください");
+ data.bankItems[i]={...x,name,kind,amount:Number(amount)};save();
+}
+function deleteBankItem(i){if(!confirm("この入出金項目を削除しますか？"))return;data.bankItems.splice(i,1);save()}
 function exportJSON(){download(JSON.stringify(data,null,2),"kakeibo-backup.json","application/json")}
 function download(content,name,type){let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function importJSON(){let f=document.getElementById("importFile").files[0];if(!f)return alert("ファイルを選択してください");let r=new FileReader();r.onload=()=>{try{data=JSON.parse(r.result);save();alert("復元しました")}catch(e){alert("ファイルを読み込めません")}};r.readAsText(f)}
