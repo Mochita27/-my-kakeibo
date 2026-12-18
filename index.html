@@ -81,7 +81,7 @@ h2{font-size:17px;margin:3px 0 12px}
 </section>
 <section id="calendar" class="page">
  <h2>35日家計簿</h2>
- <div class="card"><div class="row"><b>対象期間</b><span class="pill">35日間</span></div><label>開始日</label><input id="cycleStart" type="date" onchange="setCycleStart(this.value)"><div class="row" style="margin-top:9px"><button class="secondary" onclick="moveCycle(-35)">‹ 前の35日</button><span class="muted" id="cycleLabel" style="text-align:center"></span><button class="secondary" onclick="moveCycle(35)">次の35日 ›</button></div>
+ <div class="card"><div class="row"><b>対象期間</b><span class="pill">35日間</span></div><label>開始日</label><input id="cycleStart" type="date" onchange="setCycleStart(this.value)"><button class="secondary" style="width:100%;margin-top:8px" onclick="applyCycleStart()">この開始日で表示</button><div class="row" style="margin-top:9px"><button class="secondary" onclick="moveCycle(-35)">‹ 前の35日</button><span class="muted" id="cycleLabel" style="text-align:center"></span><button class="secondary" onclick="moveCycle(35)">次の35日 ›</button></div>
  <div class="calendar" id="cycleGrid" style="margin-top:12px"></div>
  <div class="grid" style="margin-top:12px"><div class="stat"><span class="muted">期間の収入</span><b id="cycleIncome">¥0</b></div><div class="stat"><span class="muted">期間の支出</span><b id="cycleExpense">¥0</b></div></div><div class="stat" style="margin-top:8px"><span class="muted">期間の収支</span><b id="cycleBalance">¥0</b></div></div>
  <div class="section">選択日の記録</div><div class="card" id="dayItems">日付を選択してください。</div>
@@ -155,6 +155,7 @@ function editFixedDetail(i){let x=data.fixedDetails[i];let name=prompt("項目�
 function deleteFixedDetail(i){if(!confirm("この固定費明細を削除しますか？"))return;data.fixedDetails.splice(i,1);data.budgets["固定費"]=data.fixedDetails.reduce((s,x)=>s+Number(x.amount),0);save()}
 function dateKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function setCycleStart(v){if(!v)return;data.cycleStart=v;selectedDate=null;save()}
+function applyCycleStart(){const v=document.getElementById("cycleStart").value;if(!v)return alert("開始日を選択してください");data.cycleStart=v;selectedDate=null;save();document.getElementById("cycleGrid").scrollIntoView({behavior:"smooth",block:"nearest"})}
 function moveCycle(n){let d=new Date(data.cycleStart+"T12:00:00");d.setDate(d.getDate()+n);data.cycleStart=dateKey(d);selectedDate=null;save()}
 function renderCycle(){
  let start=new Date(data.cycleStart+"T12:00:00"),days=[];
