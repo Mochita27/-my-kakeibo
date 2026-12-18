@@ -136,7 +136,7 @@ function shiftMonth(n){viewDate.setMonth(viewDate.getMonth()+n);render()}
 function monthExpenses(){return data.expenses.filter(x=>x.date&&x.date.startsWith(monthKey(viewDate)))}
 function render(){
  const m=monthKey(viewDate),ex=monthExpenses(),total=ex.reduce((s,x)=>s+Number(x.amount),0),income=data.incomes.filter(x=>x.date&&x.date.startsWith(monthKey(viewDate))).reduce((s,x)=>s+Number(x.amount),0),budget=Object.values(data.budgets).reduce((s,x)=>s+Number(x||0),0);
- document.getElementById("homeMonth").textContent=m.replace("-","年")+"月";document.getElementById("calMonth").textContent=m.replace("-","年")+"月";
+ document.getElementById("homeMonth").textContent=m.replace("-","年")+"月";
  document.getElementById("remaining").textContent=yen(budget-total);document.getElementById("spentLabel").textContent="支出 "+yen(total);document.getElementById("budgetLabel").textContent="予算 "+yen(budget);
  document.getElementById("budgetBar").style.width=Math.min(100,budget?total/budget*100:0)+"%";
  document.getElementById("summaryCards").innerHTML=`<div class="stat"><span class="muted">今月の収入</span><b>${yen(income)}</b></div><div class="stat"><span class="muted">今月の収支</span><b>${yen(income-total)}</b></div>`+["固定費","生活費","自由費","貯金・NISA"].map((name,i)=>{let cats=[["家賃","固定費"],["交通費","食費","水道光熱費","日用品"],["美容代","服代","その他"],["貯金","積立NISA"]][i];let v=ex.filter(x=>cats.includes(x.category)).reduce((s,x)=>s+Number(x.amount),0);return `<div class="stat"><span class="muted">${name}</span><b>${yen(v)}</b></div>`}).join("");
