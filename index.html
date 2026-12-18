@@ -60,8 +60,16 @@ h2{font-size:17px;margin:3px 0 12px}
    <div><label>支払方法</label><select id="payment"><option>現金</option><option>クレジットカード</option><option>口座振替</option><option>電子マネー</option></select></div>
    <div class="full"><label>店舗・内容</label><input id="memo" placeholder="例：スーパー、食材"></div>
   </div>
-  <button style="width:100%;margin-top:14px" onclick="addExpense()">登録する</button>
+  <button style="width:100%;margin-top:14px" onclick="addExpense()">支出を登録する</button>
  </div>
+ <h2>収入を登録</h2>
+ <div class="card"><div class="formgrid">
+  <div><label>日付</label><input id="incomeDate" type="date"></div>
+  <div><label>金額（円）</label><input id="incomeAmount" type="number" inputmode="numeric" placeholder="例：200000"></div>
+  <div><label>収入の種類</label><select id="incomeCategory"><option>給与</option><option>賞与</option><option>臨時収入</option><option>返金</option><option>その他</option></select></div>
+  <div><label>受取方法</label><select id="incomePayment"><option>銀行振込</option><option>現金</option><option>その他</option></select></div>
+  <div class="full"><label>内容</label><input id="incomeMemo" placeholder="例：12月給与"></div>
+ </div><button style="width:100%;margin-top:14px" onclick="addIncome()">収入を登録する</button></div>
  <h2>レシート読み取り（OCR）</h2>
  <div class="card">
   <label>レシート画像を撮影・選択</label><input id="receipt" type="file" accept="image/*" capture="environment">
@@ -73,14 +81,16 @@ h2{font-size:17px;margin:3px 0 12px}
 </section>
 <section id="calendar" class="page">
  <div class="month"><button class="secondary" onclick="shiftMonth(-1)">‹</button><b id="calMonth"></b><button class="secondary" onclick="shiftMonth(1)">›</button></div>
- <div class="calendar" id="calendarGrid"></div>
- <div class="section">選択日の支出</div><div class="card" id="dayItems">日付を選択してください。</div>
+ <div class="card"><b>35日家計簿（7日×5週）</b><label>開始日（自由に設定できます）</label><input id="cycleStart" type="date" onchange="setCycleStart(this.value)"><div class="row" style="margin-top:8px"><button class="secondary" onclick="moveCycle(-35)">前の35日</button><span class="muted" id="cycleLabel"></span><button class="secondary" onclick="moveCycle(35)">次の35日</button></div><div class="calendar" id="cycleGrid" style="margin-top:10px"></div><div class="grid" style="margin-top:10px"><div class="stat"><span class="muted">期間の収入</span><b id="cycleIncome">¥0</b></div><div class="stat"><span class="muted">期間の支出</span><b id="cycleExpense">¥0</b></div></div><div class="stat" style="margin-top:8px"><span class="muted">期間の収支</span><b id="cycleBalance">¥0</b></div></div>
+ <div class="section">月間カレンダー</div><div class="calendar" id="calendarGrid"></div>
+ <div class="section">選択日の記録</div><div class="card" id="dayItems">日付を選択してください。</div>
 </section>
 <section id="history" class="page">
  <h2>支出履歴</h2><div class="card" id="historyList"></div>
 </section>
 <section id="settings" class="page">
  <h2>予算・振り分け</h2>
+ <div class="card"><b>固定費の明細</b><div class="muted" style="margin:6px 0">固定費予算の内訳を登録・編集・削除できます。</div><div id="fixedDetails"></div><button class="secondary" style="width:100%;margin-top:9px" onclick="addFixedDetail()">＋ 固定費の明細を追加</button></div>
  <div class="card"><div class="row"><b>月間予算</b><button class="secondary" onclick="editBudgets()">予算を編集</button></div><div id="budgetRows"></div></div>
  <div class="card"><b>口座・振り分けメモ</b><div class="notice" style="margin:8px 0">元の家計簿に合わせた初期項目です。金額は設定画面から編集できます。</div><div id="accounts"></div></div>
  <div class="card">
@@ -114,7 +124,8 @@ h2{font-size:17px;margin:3px 0 12px}
 const CATS=["家賃","固定費","交通費","食費","水道光熱費","日用品","美容代","服代","その他","貯金","積立NISA"];
 const DEFAULT_BUDGET={"家賃":70000,"固定費":10000,"交通費":5000,"食費":12000,"水道光熱費":12000,"日用品":10000,"美容代":30000,"服代":15000,"その他":10000,"貯金":10000,"積立NISA":30000};
 const DEFAULT_ACCOUNTS=[["三菱UFJ","110000"],["愛知銀行","10000"],["家賃","70000"],["固定費","10000"],["積立NISA","30000"],["引き出し","67000"],["生活費","37000"],["やりくり費","30000"],["楽天カード","27日"],["イオンカード","2日"]];
-let data=JSON.parse(localStorage.getItem("kakeibo_v1")||"null")||{expenses:[],budgets:DEFAULT_BUDGET,accounts:DEFAULT_ACCOUNTS};
+let data=JSON.parse(localStorage.getItem("kakeibo_v1")||"null")||{expenses:[],incomes:[],budgets:DEFAULT_BUDGET,accounts:DEFAULT_ACCOUNTS,fixedDetails:[],cycleStart:new Date().toISOString().slice(0,10)};
+data.incomes=data.incomes||[];data.fixedDetails=data.fixedDetails||[];data.cycleStart=data.cycleStart||new Date().toISOString().slice(0,10);
 let viewDate=new Date();let selectedDate=null;let tokenClient=null;let accessToken=null;let driveFileId=null;
 const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
 const monthKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
@@ -123,18 +134,27 @@ function showPage(id){document.querySelectorAll(".page").forEach(x=>x.classList.
 function shiftMonth(n){viewDate.setMonth(viewDate.getMonth()+n);render()}
 function monthExpenses(){return data.expenses.filter(x=>x.date&&x.date.startsWith(monthKey(viewDate)))}
 function render(){
- const m=monthKey(viewDate),ex=monthExpenses(),total=ex.reduce((s,x)=>s+Number(x.amount),0),budget=Object.values(data.budgets).reduce((s,x)=>s+Number(x||0),0);
+ const m=monthKey(viewDate),ex=monthExpenses(),total=ex.reduce((s,x)=>s+Number(x.amount),0),income=data.incomes.filter(x=>x.date&&x.date.startsWith(monthKey(viewDate))).reduce((s,x)=>s+Number(x.amount),0),budget=Object.values(data.budgets).reduce((s,x)=>s+Number(x||0),0);
  document.getElementById("homeMonth").textContent=m.replace("-","年")+"月";document.getElementById("calMonth").textContent=m.replace("-","年")+"月";
  document.getElementById("remaining").textContent=yen(budget-total);document.getElementById("spentLabel").textContent="支出 "+yen(total);document.getElementById("budgetLabel").textContent="予算 "+yen(budget);
  document.getElementById("budgetBar").style.width=Math.min(100,budget?total/budget*100:0)+"%";
- document.getElementById("summaryCards").innerHTML=["固定費","生活費","自由費","貯金・NISA"].map((name,i)=>{let cats=[["家賃","固定費"],["交通費","食費","水道光熱費","日用品"],["美容代","服代","その他"],["貯金","積立NISA"]][i];let v=ex.filter(x=>cats.includes(x.category)).reduce((s,x)=>s+Number(x.amount),0);return `<div class="stat"><span class="muted">${name}</span><b>${yen(v)}</b></div>`}).join("");
+ document.getElementById("summaryCards").innerHTML=`<div class="stat"><span class="muted">今月の収入</span><b>${yen(income)}</b></div><div class="stat"><span class="muted">今月の収支</span><b>${yen(income-total)}</b></div>`+["固定費","生活費","自由費","貯金・NISA"].map((name,i)=>{let cats=[["家賃","固定費"],["交通費","食費","水道光熱費","日用品"],["美容代","服代","その他"],["貯金","積立NISA"]][i];let v=ex.filter(x=>cats.includes(x.category)).reduce((s,x)=>s+Number(x.amount),0);return `<div class="stat"><span class="muted">${name}</span><b>${yen(v)}</b></div>`}).join("");
  const recent=[...ex].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);document.getElementById("recent").innerHTML=recent.length?recent.map(itemHTML).join(""):'<div class="muted">まだ支出がありません。</div>';
- document.getElementById("historyList").innerHTML=[...data.expenses].sort((a,b)=>b.date.localeCompare(a.date)).map(itemHTML).join("")||'<div class="muted">記録はありません。</div>';
+ document.getElementById("historyList").innerHTML=[...data.expenses.map(x=>({...x,kind:"expense"})),...data.incomes.map(x=>({...x,kind:"income"}))].sort((a,b)=>b.date.localeCompare(a.date)).map(itemHTML).join("")||'<div class="muted">記録はありません。</div>';
  document.getElementById("budgetRows").innerHTML=Object.entries(data.budgets).map(([k,v])=>`<div class="listitem"><span>${k}</span><b>${yen(v)}</b></div>`).join("");
  document.getElementById("accounts").innerHTML=data.accounts.map(([k,v])=>`<div class="listitem"><span>${k}</span><b>${v}</b></div>`).join("");
- renderCalendar();
+ document.getElementById("fixedDetails").innerHTML=data.fixedDetails.map((x,i)=>`<div class="listitem"><span>${esc(x.name)}<div class="muted">${yen(x.amount)}</div></span><span><button class="secondary" onclick="editFixedDetail(${i})">編集</button> <button class="ghost" onclick="deleteFixedDetail(${i})">削除</button></span></div>`).join("")||`<div class="muted">明細はまだありません。</div>`;
+ document.getElementById("cycleStart").value=data.cycleStart;renderCycle();renderCalendar();
 }
-function itemHTML(x){return `<div class="listitem"><div><b>${x.memo||x.category}</b><div class="muted">${x.date} ・ ${x.category} ・ ${x.payment}</div></div><b>${yen(x.amount)}</b></div>`}
+function itemHTML(x){let isIn=x.kind==="income";return `<div class="listitem"><div><b>${isIn?"＋ ":"− "}${esc(x.memo||x.category)}</b><div class="muted">${x.date} ・ ${esc(x.category)} ・ ${esc(x.payment||"")}</div></div><span style="text-align:right"><b>${yen(x.amount)}</b><br><button class="ghost" style="padding:5px 8px;margin-top:5px;font-size:11px" onclick="deleteRecord('${isIn?"income":"expense"}',${x.id})">削除</button></span></div>`}
+function addIncome(){let amount=Number(document.getElementById("incomeAmount").value);if(!amount||amount<0)return alert("金額を入力してください");data.incomes.push({id:Date.now(),date:document.getElementById("incomeDate").value,amount,category:document.getElementById("incomeCategory").value,payment:document.getElementById("incomePayment").value,memo:document.getElementById("incomeMemo").value});document.getElementById("incomeAmount").value="";document.getElementById("incomeMemo").value="";save();alert("収入を登録しました")}
+function deleteRecord(kind,id){if(!confirm("この記録を削除しますか？"))return;let key=kind==="income"?"incomes":"expenses";data[key]=data[key].filter(x=>x.id!==id);save()}
+function addFixedDetail(){let name=prompt("固定費の項目名");if(!name)return;let amount=Number(prompt("金額（円）","0"));if(!Number.isFinite(amount)||amount<0)return alert("金額が正しくありません");data.fixedDetails.push({id:Date.now(),name,amount});data.budgets["固定費"]=data.fixedDetails.reduce((s,x)=>s+Number(x.amount),0);save()}
+function editFixedDetail(i){let x=data.fixedDetails[i];let name=prompt("項目名",x.name);if(name===null)return;let amount=prompt("金額（円）",x.amount);if(amount===null)return;if(!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額が正しくありません");x.name=name;x.amount=Number(amount);data.budgets["固定費"]=data.fixedDetails.reduce((s,y)=>s+Number(y.amount),0);save()}
+function deleteFixedDetail(i){if(!confirm("この固定費明細を削除しますか？"))return;data.fixedDetails.splice(i,1);data.budgets["固定費"]=data.fixedDetails.reduce((s,x)=>s+Number(x.amount),0);save()}
+function setCycleStart(v){if(!v)return;data.cycleStart=v;save()}
+function moveCycle(n){let d=new Date(data.cycleStart+"T12:00:00");d.setDate(d.getDate()+n);data.cycleStart=d.toISOString().slice(0,10);save()}
+function renderCycle(){let start=new Date(data.cycleStart+"T12:00:00"),days=[];for(let i=0;i<35;i++){let d=new Date(start);d.setDate(start.getDate()+i);days.push(d)}let end=days[34],fmt=d=>d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate();document.getElementById("cycleLabel").textContent=fmt(start)+"〜"+fmt(end);let html="";for(let i=0;i<35;i++){let d=days[i],key=d.toISOString().slice(0,10),ex=data.expenses.filter(x=>x.date===key).reduce((s,x)=>s+Number(x.amount),0),inc=data.incomes.filter(x=>x.date===key).reduce((s,x)=>s+Number(x.amount),0);html+=`<div class="day" onclick="selectDay('${key}')"><em>${i+1}日目 ${d.getMonth()+1}/${d.getDate()}</em>${inc?`<small style="color:#39805a">＋${yen(inc)}</small>`:""}${ex?`<small>−${yen(ex)}</small>`:""}</div>`}document.getElementById("cycleGrid").innerHTML=html;let a=days[0].toISOString().slice(0,10),b=days[34].toISOString().slice(0,10),inc=data.incomes.filter(x=>x.date>=a&&x.date<=b).reduce((s,x)=>s+Number(x.amount),0),ex=data.expenses.filter(x=>x.date>=a&&x.date<=b).reduce((s,x)=>s+Number(x.amount),0);document.getElementById("cycleIncome").textContent=yen(inc);document.getElementById("cycleExpense").textContent=yen(ex);document.getElementById("cycleBalance").textContent=yen(inc-ex)}
 function addExpense(){let amount=Number(document.getElementById("amount").value);if(!amount||amount<0){alert("金額を入力してください");return}data.expenses.push({id:Date.now(),date:document.getElementById("date").value,amount,category:document.getElementById("category").value,payment:document.getElementById("payment").value,memo:document.getElementById("memo").value});document.getElementById("amount").value="";document.getElementById("memo").value="";save();alert("登録しました")}
 function renderCalendar(){let y=viewDate.getFullYear(),m=viewDate.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),arr=["日","月","火","水","木","金","土"];let html=arr.map(x=>`<div class="muted" style="text-align:center;padding:5px">${x}</div>`).join("");for(let i=0;i<first;i++)html+="<div></div>";for(let d=1;d<=days;d++){let key=`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`,sum=data.expenses.filter(x=>x.date===key).reduce((s,x)=>s+Number(x.amount),0);html+=`<div class="day" onclick="selectDay('${key}')"><em>${d}</em>${sum?`<small>${yen(sum)}</small>`:""}</div>`}document.getElementById("calendarGrid").innerHTML=html}
 function selectDay(key){selectedDate=key;let xs=data.expenses.filter(x=>x.date===key);document.getElementById("dayItems").innerHTML=`<b>${key}</b>`+(xs.length?xs.map(itemHTML).join(""):'<p class="muted">支出はありません。</p>')}
@@ -153,7 +173,7 @@ async function readReceipt(){let f=document.getElementById("receipt").files[0];i
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function useOCR(){document.getElementById("date").value=document.getElementById("ocrDate").value||new Date().toISOString().slice(0,10);document.getElementById("amount").value=document.getElementById("ocrAmount").value;document.getElementById("memo").value=document.getElementById("ocrShop").value;showPage("entry")}
 document.getElementById("category").innerHTML=CATS.map(x=>`<option>${x}</option>`).join("");
-document.getElementById("date").value=new Date().toISOString().slice(0,10);
+document.getElementById("date").value=new Date().toISOString().slice(0,10);document.getElementById("incomeDate").value=new Date().toISOString().slice(0,10);
 document.getElementById("clientId").value=localStorage.getItem("kakeibo_client_id")||"";
 render();
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
