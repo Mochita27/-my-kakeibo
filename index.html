@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#526b5a">
 <title>わたしの家計簿</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--green:#526b5a;--green2:#dce7dd;--cream:#f6f7f3;--ink:#27352c;--muted:#718077;--line:#e4e9e3;--white:#fff;--red:#b85b54}
 *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;padding-bottom:84px}
@@ -35,13 +36,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
 h2{font-size:17px;margin:3px 0 12px}
 @media(min-width:600px){main{padding:20px}.day{min-height:88px}}
 
-.money-input{box-sizing:border-box;width:88px;max-width:27vw;min-width:0;padding:9px 10px;border:1px solid #cbd7cb;border-radius:9px;background:#fff;color:#263326;font:inherit;font-weight:700;text-align:right}
+.money-input{box-sizing:border-box;width:132px;max-width:42vw;padding:9px 10px;border:1px solid #cbd7cb;border-radius:9px;background:#fff;color:#263326;font:inherit;font-weight:700;text-align:right}
 .main-balance-input{width:100%;max-width:none;margin-top:5px;font-size:18px}
-.bank-amount-wrap{display:flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0}
-.item-name{flex:1;min-width:0;overflow-wrap:anywhere}
-.amount-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
-.amount-actions .money-input{width:88px}
-@media(max-width:390px){.money-input,.amount-actions .money-input{width:76px}.item-actions button{padding:6px 7px;font-size:11px}}
+.bank-amount-wrap{display:flex;align-items:center;gap:5px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -176,9 +173,9 @@ function render(){
  const recent=[...ex].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);document.getElementById("recent").innerHTML=recent.length?recent.map(itemHTML).join(""):'<div class="muted">まだ支出がありません。</div>';
  document.getElementById("historyList").innerHTML=[...data.expenses.map(x=>({...x,kind:"expense"})),...data.incomes.map(x=>({...x,kind:"income"}))].sort((a,b)=>b.date.localeCompare(a.date)).map(itemHTML).join("")||'<div class="muted">記録はありません。</div>';
  renderCategoryOptions();
- document.getElementById("budgetRows").innerHTML=Object.entries(data.budgets).map(([k,v],i)=>`<div class="listitem"><div class="item-name"><b>${esc(k)}</b></div><div class="amount-actions"><label class="bank-amount-wrap"><input class="money-input" aria-label="${esc(k)}の予算金額" type="number" inputmode="numeric" min="0" value="${Number(v||0)}" onchange="updateBudgetAmount('${String(k).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}',this.value)"><span>円</span></label><span class="item-actions"><button class="secondary" onclick="editBudgetCategoryAt(${i})">項目名</button><button class="ghost" onclick="deleteBudgetCategoryAt(${i})">削除</button></span></div></div>`).join("")||'<div class="muted">予算項目はありません。</div>';
+ document.getElementById("budgetRows").innerHTML=Object.entries(data.budgets).map(([k,v],i)=>`<div class="listitem"><span>${esc(k)}<div class="muted">${yen(v)}</div></span><span class="item-actions"><button class="secondary" onclick="editBudgetCategoryAt(${i})">編集</button><button class="ghost" onclick="deleteBudgetCategoryAt(${i})">削除</button></span></div>`).join("")||'<div class="muted">予算項目はありません。</div>';
  renderBankCalculator();
- document.getElementById("fixedDetails").innerHTML=data.fixedDetails.map((x,i)=>`<div class="listitem"><div class="item-name"><b>${esc(x.name)}</b></div><div class="amount-actions"><label class="bank-amount-wrap"><input class="money-input" aria-label="${esc(x.name)}の固定費金額" type="number" inputmode="numeric" min="0" value="${Number(x.amount||0)}" onchange="updateFixedDetailAmount(${i},this.value)"><span>円</span></label><span class="item-actions"><button class="secondary" onclick="editFixedDetail(${i})">項目名</button><button class="ghost" onclick="deleteFixedDetail(${i})">削除</button></span></div></div>`).join("")||`<div class="muted">明細はまだありません。</div>`;
+ document.getElementById("fixedDetails").innerHTML=data.fixedDetails.map((x,i)=>`<div class="listitem"><span>${esc(x.name)}<div class="muted">${yen(x.amount)}</div></span><span><button class="secondary" onclick="editFixedDetail(${i})">編集</button> <button class="ghost" onclick="deleteFixedDetail(${i})">削除</button></span></div>`).join("")||`<div class="muted">明細はまだありません。</div>`;
  document.getElementById("cycleStart").value=data.cycleStart;renderCycle();
 }
 function renderCategoryOptions(){const select=document.getElementById("category");const previous=select.value;const names=Object.keys(data.budgets||{});select.innerHTML=names.length?names.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join(""):'<option value="">予算項目がありません</option>';if(names.includes(previous))select.value=previous;}
@@ -187,8 +184,7 @@ function itemHTML(x){let isIn=x.kind==="income";return `<div class="listitem"><d
 function addIncome(){let amount=Number(document.getElementById("incomeAmount").value);if(!amount||amount<0)return alert("金額を入力してください");data.incomes.push({id:Date.now(),date:document.getElementById("incomeDate").value,amount,category:document.getElementById("incomeCategory").value,payment:document.getElementById("incomePayment").value,memo:document.getElementById("incomeMemo").value});document.getElementById("incomeAmount").value="";document.getElementById("incomeMemo").value="";save();alert("収入を登録しました")}
 function deleteRecord(kind,id){if(!confirm("この記録を削除しますか？"))return;let key=kind==="income"?"incomes":"expenses";data[key]=data[key].filter(x=>x.id!==id);save()}
 function addFixedDetail(){let name=prompt("固定費の項目名");if(!name)return;let amount=Number(prompt("金額（円）","0"));if(!Number.isFinite(amount)||amount<0)return alert("金額が正しくありません");data.fixedDetails.push({id:Date.now(),name,amount});data.budgets["固定費"]=data.fixedDetails.reduce((s,x)=>s+Number(x.amount),0);save()}
-function editFixedDetail(i){let x=data.fixedDetails[i];let name=prompt("項目名",x.name);if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");x.name=name;save()}
-function updateFixedDetailAmount(i,value){const v=String(value??"").trim();if(v===""||!Number.isFinite(Number(v))||Number(v)<0){alert("金額を0円以上で入力してください");render();return}if(!data.fixedDetails[i])return;data.fixedDetails[i].amount=Number(v);data.budgets["固定費"]=data.fixedDetails.reduce((sum,x)=>sum+Number(x.amount||0),0);save()}
+function editFixedDetail(i){let x=data.fixedDetails[i];let name=prompt("項目名",x.name);if(name===null)return;let amount=prompt("金額（円）",x.amount);if(amount===null)return;if(!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額が正しくありません");x.name=name;x.amount=Number(amount);data.budgets["固定費"]=data.fixedDetails.reduce((s,y)=>s+Number(y.amount),0);save()}
 function deleteFixedDetail(i){if(!confirm("この固定費明細を削除しますか？"))return;data.fixedDetails.splice(i,1);data.budgets["固定費"]=data.fixedDetails.reduce((s,x)=>s+Number(x.amount),0);save()}
 function dateKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function setCycleStart(v){if(!v)return;data.cycleStart=v;selectedDate=null;localStorage.setItem("kakeibo_v1",JSON.stringify(data));document.getElementById("dayItems").textContent="日付を選択してください。";renderCycle();scheduleBackup()}
@@ -213,8 +209,7 @@ function renderSelectedDay(){let xs=[...data.expenses.map(x=>({...x,kind:"expens
 function editBudgetCategoryAt(i){const name=Object.keys(data.budgets)[i];if(name!==undefined)editBudgetCategory(name)}
 function deleteBudgetCategoryAt(i){const name=Object.keys(data.budgets)[i];if(name!==undefined)deleteBudgetCategory(name)}
 function addBudgetCategory(){let name=prompt("予算項目名");if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");if(Object.prototype.hasOwnProperty.call(data.budgets,name))return alert("同じ名前の項目があります");let amount=prompt("月間予算（円）","0");if(amount===null)return;if(amount.trim()===""||!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額が正しくありません");data.budgets[name]=Number(amount);save()}
-function editBudgetCategory(oldName){let name=prompt("項目名",oldName);if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");if(name!==oldName&&Object.prototype.hasOwnProperty.call(data.budgets,name))return alert("同じ名前の項目があります");let next={};for(let [k,v] of Object.entries(data.budgets)){if(k===oldName)next[name]=v;else next[k]=v}data.budgets=next;if(name!==oldName){data.expenses.forEach(x=>{if(x.category===oldName)x.category=name});if(oldName==="固定費"&&data.fixedDetails.length)data.budgets[name]=data.fixedDetails.reduce((sum,x)=>sum+Number(x.amount||0),0)}save()}
-function updateBudgetAmount(name,value){const v=String(value??"").trim();if(v===""||!Number.isFinite(Number(v))||Number(v)<0){alert("金額を0円以上で入力してください");render();return}if(!Object.prototype.hasOwnProperty.call(data.budgets,name))return;data.budgets[name]=Number(v);save()}
+function editBudgetCategory(oldName){let name=prompt("項目名",oldName);if(name===null)return;name=name.trim();if(!name)return alert("項目名を入力してください");if(name!==oldName&&Object.prototype.hasOwnProperty.call(data.budgets,name))return alert("同じ名前の項目があります");let amount=prompt("月間予算（円）",data.budgets[oldName]);if(amount===null)return;if(amount.trim()===""||!Number.isFinite(Number(amount))||Number(amount)<0)return alert("金額が正しくありません");let next={};for(let [k,v] of Object.entries(data.budgets)){if(k===oldName)next[name]=Number(amount);else next[k]=v}data.budgets=next;if(name!==oldName){data.expenses.forEach(x=>{if(x.category===oldName)x.category=name});if(oldName==="固定費"&&data.fixedDetails.length)data.budgets[name]=Number(amount)}save()}
 function deleteBudgetCategory(name){if(!confirm(`「${name}」を予算項目から削除しますか？\n過去の支出記録は削除されません。`))return;delete data.budgets[name];if(name==="固定費")data.fixedDetails=[];save()}
 function renderBankCalculator(){
  const items=Array.isArray(data.bankItems)?data.bankItems:[];
